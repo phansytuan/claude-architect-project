@@ -1,0 +1,3 @@
+# OpenAI Python SDK, pointed at Groq's OpenAI-compatible endpoint.
+# The SDK is only an HTTP client here; there is no agent framework.
+openai>=1.60,<4

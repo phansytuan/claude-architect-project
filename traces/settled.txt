@@ -1,0 +1,60 @@
+
+========================================================================
+ FAILED TRANSFER INVESTIGATION — HAND-WRITTEN AGENT LOOP
+========================================================================
+ Model:  openai/gpt-oss-120b
+ Case:   settled
+ Limits: 8 steps, 30,000 tokens, 3 consecutive tool errors
+========================================================================
+
+── STEP 1/8 ────────────────────────────────────────────────
+  [usage] 617 tokens this turn | 617/30,000 total
+  [tool call] get_transfer({"transfer_id":"TXN-10045"})
+  [result] {"ok": true, "transfer_id": "TXN-10045", "customer_id": "CUS-204", "amount": "2500.00", "currency": "USD", "status": "FAILED", "failure_code": "GATEWAY_TIMEOUT", "created_at": "2026-11-30T14:02:11Z", "source_account": "****7781", "destination_name": "Northwind Supplies Ltd", "destination_account": "****4412", "description": "Invoice INV-2026-118"}
+
+── STEP 2/8 ────────────────────────────────────────────────
+  [usage] 745 tokens this turn | 1,362/30,000 total
+  [tool call] get_logs({"transfer_id":"TXN-10045"})
+  [result] {"ok": true, "transfer_id": "TXN-10045", "entries": [{"ts": "14:02:11", "level": "INFO", "service": "transfer-orchestrator", "message": "Transfer accepted; request submitted to payment gateway."}, {"ts": "14:02:12", "level": "INFO", "service": "payment-gateway-client", "message": "Sent payment request; gateway request id gw_req_7f31."}, {"ts": "14:02:42", "level": "ERROR", "service": "payment-gateway-client", "message": "Upstream read timeout after 30s (gw_req_7f31)."}, {"ts": "14:02:43", "level": "WARN", "service": "transfer-orchestrator", "message": "No gateway response; transfer marked FAILED. No reconciliation attempted."}]}
+
+── STEP 3/8 ────────────────────────────────────────────────
+  [usage] 959 tokens this turn | 2,321/30,000 total
+  [tool call] get_gateway_status({"transfer_id":"TXN-10045"})
+  [result] {"ok": true, "found": true, "transfer_id": "TXN-10045", "status": "SETTLED", "gateway_reference": "gw_pay_9c2a", "settled_at": "2026-11-30T14:02:19Z", "amount": "2500.00", "currency": "USD"}
+
+── STEP 4/8 ────────────────────────────────────────────────
+  [usage] 1,073 tokens this turn | 3,394/30,000 total
+  [tool call] get_ledger_entries({"transfer_id":"TXN-10045"})
+  [result] {"ok": true, "transfer_id": "TXN-10045", "count": 2, "entries": [{"entry_id": "LE-9001", "type": "DEBIT", "account": "****7781", "amount": "-2500.00", "posted_at": "2026-11-30T14:02:20Z"}, {"entry_id": "LE-9002", "type": "CREDIT", "account": "****4412", "amount": "+2500.00", "posted_at": "2026-11-30T14:02:20Z"}]}
+
+── STEP 5/8 ────────────────────────────────────────────────
+  [assistant] **Root cause**   - The transfer record shows **FAILED** with failure code *GATEWAY_TIMEOUT*.   - Logs confirm the payment‑gateway client timed‑out waiting for a response.   - The authoritative gateway status, however, reports the payment **SETTLED** at 2026‑11‑30 14:02:19 UTC.   - Ledger entries show a debit from the customer’s source account and a credit to the beneficiary’s account, both posted at 14:02:20 UTC, confirming the funds were actually moved.  Thus the failure was a **false negative** caused by a client‑side timeout; the transfer did settle successfully.  **Evidence**   - `get_transfer`: status FAILED, failure_code GATEWAY_TIMEOUT.   - `get_logs`: timeout error at 14:02:42, orche... (+771 chars)
+  [usage] 1,564 tokens this turn | 4,958/30,000 total
+
+========================================================================
+ FINAL ANSWER
+========================================================================
+**Root cause**  
+- The transfer record shows **FAILED** with failure code *GATEWAY_TIMEOUT*.  
+- Logs confirm the payment‑gateway client timed‑out waiting for a response.  
+- The authoritative gateway status, however, reports the payment **SETTLED** at 2026‑11‑30 14:02:19 UTC.  
+- Ledger entries show a debit from the customer’s source account and a credit to the beneficiary’s account, both posted at 14:02:20 UTC, confirming the funds were actually moved.
+
+Thus the failure was a **false negative** caused by a client‑side timeout; the transfer did settle successfully.
+
+**Evidence**  
+- `get_transfer`: status FAILED, failure_code GATEWAY_TIMEOUT.  
+- `get_logs`: timeout error at 14:02:42, orchestrator marked FAILED.  
+- `get_gateway_status`: status SETTLED, settled_at 14:02:19.  
+- `get_ledger_entries`: debit and credit entries of $2,500 posted at 14:02:20.
+
+**Safest next action**  
+1. **Update the transfer record** to reflect the true outcome: set status to **SETTLED** and record the gateway reference `gw_pay_9c2a`.  
+2. Notify the customer that the transfer succeeded and the funds have been credited to the beneficiary.  
+3. Close the incident – no retry is needed (ledger already contains the correct entries, and the gateway confirms settlement).  
+
+**Remaining risk**  
+- Minimal: only risk is that the internal record remains out‑of‑sync if the update fails. Ensure the status change is persisted and audit‑logged. No financial risk of double payment.
+========================================================================
+Run: 5 steps | 4,958 tokens | 4 tool calls | 0 tool errors
+========================================================================

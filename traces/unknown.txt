@@ -1,0 +1,43 @@
+
+========================================================================
+ FAILED TRANSFER INVESTIGATION — HAND-WRITTEN AGENT LOOP
+========================================================================
+ Model:  openai/gpt-oss-120b
+ Case:   unknown
+ Limits: 8 steps, 30,000 tokens, 3 consecutive tool errors
+========================================================================
+
+── STEP 1/8 ────────────────────────────────────────────────
+  [usage] 613 tokens this turn | 613/30,000 total
+  [tool call] get_transfer({"transfer_id":"TXN-99999"})
+  [result] ERROR {"ok": false, "error": "TRANSFER_NOT_FOUND", "message": "No transfer with id 'TXN-99999'."}
+
+── STEP 2/8 ────────────────────────────────────────────────
+  [usage] 657 tokens this turn | 1,270/30,000 total
+  [tool call] get_logs({"transfer_id":"TXN-99999"})
+  [result] ERROR {"ok": false, "error": "TRANSFER_NOT_FOUND", "message": "No transfer with id 'TXN-99999'."}
+
+── STEP 3/8 ────────────────────────────────────────────────
+  [assistant] **Root cause:**   Both the transfer‑record lookup and the application/gateway logs return **“TRANSFER_NOT_FOUND”** for the supplied ID `TXN-99999`. This indicates that the system has no knowledge of any transaction with that identifier – the ID is either mistyped, belongs to a different system, or the transfer was never created.  **Evidence:**   - `get_transfer` → error `TRANSFER_NOT_FOUND` – no record exists.   - `get_logs` → error `TRANSFER_NOT_FOUND` – no logs exist for that ID.  **Recommended next action:**   1. **Contact the customer** and ask for the exact reference they used (e.g., full transaction ID, date, amount, beneficiary name).   2. Verify the reference against the bank’s inter... (+559 chars)
+  [usage] 973 tokens this turn | 2,243/30,000 total
+
+========================================================================
+ FINAL ANSWER
+========================================================================
+**Root cause:**  
+Both the transfer‑record lookup and the application/gateway logs return **“TRANSFER_NOT_FOUND”** for the supplied ID `TXN-99999`. This indicates that the system has no knowledge of any transaction with that identifier – the ID is either mistyped, belongs to a different system, or the transfer was never created.
+
+**Evidence:**  
+- `get_transfer` → error `TRANSFER_NOT_FOUND` – no record exists.  
+- `get_logs` → error `TRANSFER_NOT_FOUND` – no logs exist for that ID.
+
+**Recommended next action:**  
+1. **Contact the customer** and ask for the exact reference they used (e.g., full transaction ID, date, amount, beneficiary name).  
+2. Verify the reference against the bank’s internal systems once a correct ID is provided.  
+3. Only after a valid transfer record is located should you proceed to check gateway status, ledger entries, and decide whether a retry is needed.
+
+**Remaining risk:**  
+If the customer supplied an incorrect reference and the actual transfer did occur, the customer may think the payment failed and request a duplicate. Until the correct ID is confirmed, any retry could result in a double payment. Therefore, the safest step is to obtain the correct transaction details before any further investigation or action.
+========================================================================
+Run: 3 steps | 2,243 tokens | 2 tool calls | 2 tool errors
+========================================================================
